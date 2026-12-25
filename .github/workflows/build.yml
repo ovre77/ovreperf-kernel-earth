@@ -43,8 +43,16 @@ jobs:
 
       - name: Package AnyKernel3 zip
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          rm -rf AnyKernel3/ramdisk AnyKernel3/patch AnyKernel3/modules
+          git clone --depth=1 https://github.com/dreamsolister26/AnyKernel3.git AnyKernel3
+          cat <<'EOF' > AnyKernel3/banner
+          =================================
+          Kernel         : OvrePerf v1.0.0
+          Linux Version  : v4.19.325-cip137-st21
+          Root & Module  : BakaSU + SUSFS v2.4.0 + NoMount v2.4.0
+          =================================
+          - Compiled with Clang 18 + ThinLTO
+          - Redmi 12C / Poco C55 (earth / aether)
+          EOF
           cat <<'EOF' > AnyKernel3/anykernel.sh
           ### AnyKernel3 Ramdisk Mod Script
           ## osm0sis @ xda-developers
@@ -52,10 +60,10 @@ jobs:
           ### AnyKernel setup
           # global properties
           properties() { '
-          kernel.string=OvrePerf Kernel (BakaSU + SUSFS + NoMount) for Redmi 12C - Android 17
+          kernel.string=OvrePerf Kernel (BakaSU + SUSFS + NoMount) for Redmi 12C
           do.devicecheck=1
           do.modules=0
-          do.systemless=0
+          do.systemless=1
           do.cleanup=1
           do.cleanuponabort=0
           device.name1=earth
@@ -69,8 +77,14 @@ jobs:
 
 
           ### AnyKernel install
+          ## boot files attributes
+          boot_attributes() {
+          set_perm_recursive 0 0 755 644 $RAMDISK/*;
+          set_perm_recursive 0 0 750 750 $RAMDISK/init* $RAMDISK/sbin;
+          } # end attributes
+
           # boot shell variables
-          BLOCK=boot;
+          BLOCK=/dev/block/by-name/boot;
           IS_SLOT_DEVICE=1;
           RAMDISK_COMPRESSION=auto;
           PATCH_VBMETA_FLAG=auto;
@@ -79,14 +93,15 @@ jobs:
           . tools/ak3-core.sh;
 
           # boot install
-          split_boot;
-          flash_boot;
+          dump_boot; # use split_boot to skip ramdisk unpack, e.g. for devices with init_boot ramdisk
+
+          write_boot; # use flash_boot to skip ramdisk repack, e.g. for devices with init_boot ramdisk
           ## end boot install
           EOF
           chmod 755 AnyKernel3/anykernel.sh
           cp -f out/arch/arm64/boot/Image.gz AnyKernel3/Image.gz
           cp -f out/arch/arm64/boot/dts/mediatek/mt6768.dtb AnyKernel3/dtb
-          (cd AnyKernel3 && zip -r9 ../OvrePerf-earth-A17.zip * -x .git README.md '*placeholder')
+          (cd AnyKernel3 && zip -r9 ../OvrePerf-earth-A17.zip * -x '.git*' README.md)
           sha256sum OvrePerf-earth-A17.zip
 
       - name: Upload AnyKernel3 artifact

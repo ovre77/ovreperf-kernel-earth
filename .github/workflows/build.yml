@@ -2,9 +2,17 @@ name: Build OvrePerf Kernel (earth A17)
 
 on:
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Publish zip to GitHub Releases'
+        type: boolean
+        default: true
   push:
     branches:
       - ovreperf-a17
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -37,6 +45,7 @@ jobs:
         run: |
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 earth_defconfig
           make -j"$(nproc --all)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            KBUILD_BUILD_USER=ovre77 KBUILD_BUILD_HOST=ovreperf \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi-
@@ -109,3 +118,16 @@ jobs:
         with:
           name: OvrePerf-earth-A17
           path: OvrePerf-earth-A17.zip
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.create_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ci-$(date -u +%Y%m%d-%H%M%S)"
+          SHA="$(sha256sum OvrePerf-earth-A17.zip | awk '{print $1}')"
+          gh release create "$TAG" OvrePerf-earth-A17.zip \
+            --title "OvrePerf Kernel ($TAG) - Redmi 12C (earth)" \
+            --notes "Automated GitHub Actions build from branch \`ovreperf-a17\`.
+
+          **SHA-256:** \`$SHA\`"

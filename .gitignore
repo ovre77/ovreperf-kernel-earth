@@ -130,3 +130,10 @@ all.config
 
 # Kdevelop4
 *.kdev4
+
+# OvrePerf local build outputs & nested repos (symlinks stay tracked)
+/out/
+/KernelSU/
+/NoMount/
+!.github/
+!.github/**

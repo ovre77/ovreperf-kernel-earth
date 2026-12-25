@@ -1,0 +1,96 @@
+name: Build OvrePerf Kernel (earth A17)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ovreperf-a17
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            bc bison flex libssl-dev libelf-dev dwarves \
+            zip git curl make cpio
+
+      - name: Fetch BakaSU and NoMount v2.4.0
+        run: |
+          if [ ! -d KernelSU/.git ]; then
+            git clone --filter=blob:none https://github.com/Baka-SU/BakaSU.git KernelSU
+          fi
+          if [ ! -d NoMount/.git ]; then
+            git clone --branch v2.4.0 --single-branch https://github.com/maxsteeel/nomount.git NoMount
+          fi
+
+      - name: Build kernel (earth_defconfig)
+        run: |
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 earth_defconfig
+          make -j"$(nproc --all)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+
+      - name: Package AnyKernel3 zip
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          rm -rf AnyKernel3/ramdisk AnyKernel3/patch AnyKernel3/modules
+          cat <<'EOF' > AnyKernel3/anykernel.sh
+          ### AnyKernel3 Ramdisk Mod Script
+          ## osm0sis @ xda-developers
+
+          ### AnyKernel setup
+          # global properties
+          properties() { '
+          kernel.string=OvrePerf Kernel (BakaSU + SUSFS + NoMount) for Redmi 12C - Android 17
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=0
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=earth
+          device.name2=aether
+          device.name3=earth_global
+          device.name4=aether_global
+          supported.versions=
+          supported.patchlevels=
+          supported.vendorpatchlevels=
+          '; } # end properties
+
+
+          ### AnyKernel install
+          # boot shell variables
+          BLOCK=boot;
+          IS_SLOT_DEVICE=1;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          # import functions/variables and setup patching - see for reference (DO NOT REMOVE)
+          . tools/ak3-core.sh;
+
+          # boot install
+          split_boot;
+          flash_boot;
+          ## end boot install
+          EOF
+          chmod 755 AnyKernel3/anykernel.sh
+          cp -f out/arch/arm64/boot/Image.gz AnyKernel3/Image.gz
+          cp -f out/arch/arm64/boot/dts/mediatek/mt6768.dtb AnyKernel3/dtb
+          (cd AnyKernel3 && zip -r9 ../OvrePerf-earth-A17.zip * -x .git README.md '*placeholder')
+          sha256sum OvrePerf-earth-A17.zip
+
+      - name: Upload AnyKernel3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OvrePerf-earth-A17
+          path: OvrePerf-earth-A17.zip

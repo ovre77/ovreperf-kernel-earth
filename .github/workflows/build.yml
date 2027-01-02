@@ -1,4 +1,4 @@
-name: Build OvrePerf Kernel (earth A17)
+name: Build OvrePerf
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
       release_tag:
         description: 'Release tag (kosongkan untuk tag otomatis)'
         type: string
-        default: 'v1.0.1-a17'
+        default: 'v1.0.1'
 
 permissions:
   contents: write
@@ -70,7 +70,7 @@ jobs:
           ### AnyKernel setup
           # global properties
           properties() { '
-          kernel.string=OvrePerf Kernel (BakaSU + SUSFS + NoMount) for Redmi 12C
+          kernel.string=OvrePerf
           do.devicecheck=1
           do.modules=0
           do.systemless=1
@@ -111,14 +111,14 @@ jobs:
           chmod 755 AnyKernel3/anykernel.sh
           cp -f out/arch/arm64/boot/Image.gz AnyKernel3/Image.gz
           cp -f out/arch/arm64/boot/dts/mediatek/mt6768.dtb AnyKernel3/dtb
-          (cd AnyKernel3 && zip -r9 ../OvrePerf-earth-A17.zip * -x '.git*' README.md)
-          sha256sum OvrePerf-earth-A17.zip
+          (cd AnyKernel3 && zip -r9 ../OvrePerf.zip * -x '.git*' README.md)
+          sha256sum OvrePerf.zip
 
       - name: Upload AnyKernel3 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OvrePerf-earth-A17
-          path: OvrePerf-earth-A17.zip
+          name: OvrePerf
+          path: OvrePerf.zip
 
       - name: Publish GitHub Release
         if: github.event_name == 'workflow_dispatch' && inputs.create_release
@@ -129,9 +129,9 @@ jobs:
           if [ -z "$TAG" ]; then
             TAG="ci-$(date -u +%Y%m%d-%H%M%S)"
           fi
-          SHA="$(sha256sum OvrePerf-earth-A17.zip | awk '{print $1}')"
+          SHA="$(sha256sum OvrePerf.zip | awk '{print $1}')"
           NOTES=$(cat <<EOF
-          OvrePerf Kernel build from branch \`ovreperf-a17\`.
+          OvrePerf Kernel build.
 
           ### Highlights
           - BakaSU (latest) + SUSFS v2.4.0 + NoMount v2.4.1
@@ -144,11 +144,11 @@ jobs:
           EOF
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" OvrePerf-earth-A17.zip --clobber
+            gh release upload "$TAG" OvrePerf.zip --clobber
             gh release edit "$TAG" --notes "$NOTES"
           else
-            gh release create "$TAG" OvrePerf-earth-A17.zip \
+            gh release create "$TAG" OvrePerf.zip \
               --target "${{ github.sha }}" \
-              --title "OvrePerf Kernel ($TAG) - Redmi 12C (earth)" \
+              --title "OvrePerf $TAG" \
               --notes "$NOTES"
           fi
